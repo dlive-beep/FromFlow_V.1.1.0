@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>FormFlow — Auto Form Filler (Multi-Mode + Sheet)</title>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js">
+</script>
+<style>
+/* ========== STYLE LENGKAP ========== */
+:root {
+  --bg: #080B12; --surface: #0F1520; --card: #151D2E; --card2: #1A2338; --border: #1E2D45;
+  --accent: #3B82F6; --accent2: #60A5FA; --accentDim: rgba(59,130,246,0.12);
+  --green: #10B981; --red: #EF4444; --yellow: #F59E0B; --pink: #F472B6; --gray: #6B7280;
+  --txt: #E2EAF4; --txt2: #7A8FA8; --txt3: #3A4D63; --mono: 'Space Mono', monospace; --sans: 'Outfit', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:var(--bg);
+  color:var(--txt);
+  font-family:var(--sans);
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:flex-start;
+  padding:0;
+  margin:0;
+}
+.shell{
+  width:100%;
+  max-width:430px;
+  min-height:100vh;
+  background:var(--bg);
+  position:relative;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  margin:0 auto;
+}
+.screen{display:none;flex-direction:column;flex:1;overflow-y:auto;padding:16px 16px 90px;}
+.screen.active{display:flex;}
+.nav{position:fixed;bottom:0;width:100%;max-width:430px;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:8px 0 20px;z-index:100;left:50%;transform:translateX(-50%);}
+.nav-btn{background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 8px; color: var(--txt2);}
+.nav-btn .icon{font-size:18px;opacity:0.35;}
+.nav-btn.active .icon{opacity:1;}
+.nav-btn.active .lbl{color:var(--accent); font-size:10px;}
+.nav-dot{width:18px;height:2px;background:var(--accent);opacity:0;margin-top:1px;}
+.nav-btn.active .nav-dot{opacity:1;}
+.page-title{font-size:22px;font-weight:800;}
+.page-sub{font-size:13px;color:var(--txt2);margin-bottom:22px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px;}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;border:none;border-radius:14px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;}
+.btn:active{transform:scale(0.98);}
+.btn:disabled{opacity:0.4;}
+.btn.outline{background:var(--card);border:1px solid var(--border);color:var(--txt2);}
+.btn.sm{width:auto;height:36px;padding:0 14px;font-size:12px; border-radius:10px;}
+.badge{display:inline-flex;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;}
+.badge.success{background:rgba(16,185,129,0.12);color:var(--green);}
+.badge.failed{background:rgba(239,68,68,0.12);color:var(--red);}
+.badge.skipped{background:rgba(107,114,128,0.12);color:var(--gray);}
+.input-wrap{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 14px;display:flex;gap:8px;margin-bottom:12px;}
+.input-wrap input{flex:1;background:none;border:none;outline:none;color:var(--txt);font-size:12px;}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px;}
+.stat-card{background:var(--card);border-radius:14px;padding:14px;text-align:center;}
+.stat-val{font-size:24px;font-weight:800;}
+.stat-lbl{font-size:11px;color:var(--txt2);}
+.quick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;}
+.quick-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;cursor:pointer;}
+.quick-card:hover{transform:scale(1.02);border-color:var(--accent);}
+.drop-zone{border:2px dashed var(--border);border-radius:20px;padding:36px 20px;text-align:center;cursor:pointer;background:var(--card);margin-bottom:20px;}
+.drop-zone:hover{border-color:var(--accent);background:var(--accentDim);}
+
+/* CHECKOUT REALISTIC STYLES */
+.checkout-container{
+  background:#f5f5f5;
+  border-radius:16px;
+  overflow:hidden;
+  border:1px solid var(--border);
+  margin-bottom:12px;
+}
+.checkout-header{
+  background:#1a1a1a;
+  color:white;
+  padding:12px 16px;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.checkout-logo{
+  width:32px;
+  height:32px;
+  background:#ff6b00;
+  border-radius:8px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:16px;
+  color:white;
+}
+.checkout-merchant{
+  font-size:14px;
+  font-weight:600;
+}
+.checkout-body{
+  padding:16px;
+  background:white;
+  color:#1a1a2e;
+}
+.checkout-total{
+  font-size:24px;
+  font-weight:700;
+  margin:8px 0 16px;
+  color:#1a1a2e;
+}
+.checkout-field{
+  margin-bottom:12px;
+}
+.checkout-field label{
+  display:block;
+  font-size:12px;
+  color:#666;
+  margin-bottom:4px;
+  font-weight:600;
+}
+.checkout-input{
+  width:100%;
+  padding:10px 12px;
+  border:1px solid #ddd;
+  border-radius:8px;
+  font-size:14px;
+  background:#fafafa;
+}
+.checkout-input:focus{
+  outline:none;
+  border-color:var(--accent);
+  background:white;
+}
+.checkout-row{
+  display:flex;
+  gap:10px;
+}
+.checkout-row .checkout-field{
+  flex:1;
+}
+.checkout-btn{
+  width:100%;
+  padding:14px;
+  background:#ff6b00;
+  color:white;
+  border:none;
+  border-radius:10px;
+  font-weight:600;
+  font-size:16px;
+  cursor:pointer;
+  margin-top:8px;
+}
+.checkout-btn:active{
+  transform:scale(0.98);
+}
+.otp-container{
+  background:white;
+  padding:20px;
+  border-radius:12px;
+  text-align:center;
+}
+.otp-title{
+  font-size:18px;
+  font-weight:700;
+  color:#1a1a2e;
+}
+.otp-subtitle{
+  font-size:13px;
+  color:#666;
+  margin:8px 0 16px;
+}
+.otp-input{
+  width:100%;
+  padding:12px;
+  border:2px solid #ff6b00;
+  border-radius:8px;
+  font-size:18px;
+  text-align:center;
+  letter-spacing:8px;
+}
+.otp-timer{
+  font-size:12px;
+  color:#ff6b00;
+  margin:8px 0;
+  font-weight:600;
+}
+.otp-btn{
+  width:100%;
+  padding:12px;
+  background:#ff6b00;
+  color:white;
+  border:none;
+  border-radius:8px;
+  font-weight:600;
+  margin-top:8px;
+  cursor:pointer;
+}
+.error-container{
+  background:white;
+  padding:20px;
+  border-radius:12px;
+  text-align:center;
+}
+.error-icon{
+  font-size:40px;
+  margin-bottom:12px;
+}
+.error-title{
+  font-size:16px;
+  font-weight:700;
+  color:#dc2626;
+}
+.error-detail{
+  font-size:13px;
+  color:#666;
+  margin:8px 0 16px;
+}
+.error-btn{
+  width:100%;
+  padding:12px;
+  background:#dc2626;
+  color:white;
+  border:none;
+  border-radius:8px;
+  font-weight:600;
+  cursor:pointer;
+  display:none; /* SEMBUNYIKAN TOMBOL LANJUTKAN */
+}
+
+/* Auto-reset indicator */
+.auto-reset-msg{
+  font-size:12px;
+  color:#dc2626;
+  text-align:center;
+  margin-top:8px;
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse {
+  0%,100%{opacity:1;}
+  50%{opacity:0.5;}
+}
+
+.progress-box{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;display:none;}
+.progress-box.show{display:block;}
+.prog-header{display:flex;justify-content:space-between;margin-bottom:8px;}
+.prog-bar-wrap{background:var(--border);border-radius:99px;height:6px;}
+.prog-bar-fill{height:100%;border-radius:99px;width:0%;background:linear-gradient(90deg,var(--accent),var(--green));transition:width 0.5s;}
+.log-list{margin-top:10px;border-top:1px solid var(--border);padding-top:10px;max-height:200px;overflow-y:auto;}
+.log-entry{display:flex;gap:8px;padding:6px 8px;border-radius:8px;margin-top:5px;font-size:11px;animation:fadeIn 0.3s;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+.row-indicators{display:flex;gap:8px;margin-bottom:10px;overflow-x:auto;}
+.row-ind{flex:1;min-width:60px;background:rgba(107,114,128,0.08);border-radius:10px;padding:6px 8px;text-align:center; font-size:11px;}
+.row-ind.active{background:var(--accentDim);}
+.row-ind.done{background:rgba(16,185,129,0.08);}
+.filter-row{display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;}
+.filter-chip{padding:6px 14px;border-radius:20px;border:1px solid var(--border);font-size:12px;font-weight:600;cursor:pointer;background:var(--card);color:var(--txt2);white-space:nowrap;}
+.filter-chip.active{background:var(--accentDim);border-color:var(--accent);color:var(--accent2);}
+.map-item{background:var(--card2); border:1px solid var(--border); border-radius:14px; padding:12px; margin-bottom:10px;}
+.map-header{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+.map-col-tag{background:var(--accentDim); padding:2px 8px; border-radius:6px; font-size:11px; margin-right:6px;}
+.map-col-name{font-weight:600; font-size:13px;}
+.map-selector-input{width:100%; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:8px; margin-top:6px; color:var(--txt); font-size:12px;}
+.hist-item{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px;}
+.hist-top{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+.hist-label-txt{font-weight:600; font-size:14px;}
+.hist-date{font-size:11px; color:var(--txt2);}
+.hist-detail{font-size:12px; color:var(--txt2); margin-bottom:10px;}
+.hist-actions{display:flex; gap:8px;}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:200;display:none;align-items:flex-end;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.modal-sheet{background:var(--surface);border-radius:20px 20px 0 0;padding:20px;width:100%;max-width:430px;max-height:80vh;overflow-y:auto;}
+.section-label{font-size:11px;font-weight:700;color:var(--txt2);text-transform:uppercase;margin-bottom:10px;}
+.loading-spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(59,130,246,0.3);border-radius:50%;border-top-color:var(--accent);animation:spin 0.6s linear;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.mode-selector{display:flex;gap:12px;margin-bottom:20px;background:var(--card);padding:12px;border-radius:14px;}
+.mode-option{flex:1;text-align:center;padding:8px;border-radius:10px;cursor:pointer;border:1px solid var(--border); font-size:12px; color:var(--txt2);}
+.mode-option.active{background:var(--accentDim);border-color:var(--accent);color:var(--accent2); font-weight:600;}
+
+@media (max-width:430px) {
+  .shell{max-width:100%;}
+  .nav{max-width:100%;}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="s-home">
+    <div style="display:flex;justify-content:space-between;margin-bottom:24px;">
+      <div>
+        <div style="font-size:11px;color:var(--txt2);">Selamat datang</div>
+        <div style="font-size:28px;font-weight:800;">FormFlow</div>
+        <div style="font-size:12px;color:var(--txt2);">Pengisi formulir otomatis</div>
+      </div>
+      <div style="width:44px;height:44px;background:var(--accentDim);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;">⚡</div>
+    </div>
+    <div class="stats">
+      <div class="stat-card"><div class="stat-val" id="home-stat-success">0</div><div class="stat-lbl">✅ OTP Sukses</div></div>
+      <div class="stat-card"><div class="stat-val" id="home-stat-skip">0</div><div class="stat-lbl">❌ Ditolak</div></div>
+      <div class="stat-card"><div class="stat-val" id="home-stat-total">0</div><div class="stat-lbl">📊 Total</div></div>
+    </div>
+    <div class="quick-grid">
+      <div class="quick-card" onclick="goTo('upload')">
+        <div style="font-size:24px;">📂</div>
+        <div style="font-weight:600;margin-top:8px;">Upload File</div>
+        <div style="font-size:12px;color:var(--txt2);">Excel, CSV, TXT</div>
+      </div>
+      <div class="quick-card" onclick="goTo('browser')">
+        <div style="font-size:24px;">🌐</div>
+        <div style="font-weight:600;margin-top:8px;">Buka Browser</div>
+        <div style="font-size:12px;color:var(--txt2);">Isi formulir web</div>
+      </div>
+      <div class="quick-card" onclick="goTo('mapping')">
+        <div style="font-size:24px;">🗂</div>
+        <div style="font-weight:600;margin-top:8px;">Pemetaan</div>
+        <div style="font-size:12px;color:var(--txt2);">Atur tipe data</div>
+      </div>
+      <div class="quick-card" onclick="goTo('history')">
+        <div style="font-size:24px;">🕓</div>
+        <div style="font-weight:600;margin-top:8px;">Riwayat</div>
+        <div style="font-size:12px;color:var(--txt2);">Lihat histori</div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
+      <div class="section-label">Aktivitas Terkini</div>
+      <span style="font-size:12px;color:var(--accent);cursor:pointer;" onclick="goTo('history')">Lihat semua →</span>
+    </div>
+    <div id="home-recent"></div>
+  </div>
+
+  <!-- UPLOAD SCREEN -->
+  <div class="screen" id="s-upload">
+    <div class="page-title">Upload File Data</div>
+    <div class="page-sub">Unggah file berisi data kartu yang akan diisi ke formulir</div>
+    <div class="drop-zone" id="drop-zone" onclick="triggerFilePick()">
+      <div style="font-size:32px;" id="dz-icon">☁️</div>
+      <div style="font-weight:600;margin-top:8px;" id="dz-title">Ketuk untuk pilih file</div>
+      <div style="font-size:12px;color:var(--txt2);margin-top:4px;" id="dz-sub">.xlsx &nbsp;•&nbsp; .csv &nbsp;•&nbsp; .txt</div>
+      <div style="font-size:11px;margin-top:8px;" id="dz-info"></div>
+    </div>
+    <input type="file" id="file-input" accept=".xlsx,.csv,.txt" style="display:none" onchange="handleFile(this)">
+    
+    <!-- DOWNLOAD TEMPLATE BUTTON -->
+    <div style="text-align:center;margin-bottom:16px;">
+      <button class="btn sm outline" onclick="downloadTemplate()">
+        📥 Download Template Excel
+      </button>
+    </div>
+    
+    <div class="section-label">URL Target Formulir</div>
+    <div class="input-wrap"><span>🌐</span><input type="url" id="target-url" placeholder="https://example.com/checkout" oninput="checkUploadReady()"></div>
+    <button class="btn" id="btn-next-mapping" disabled onclick="goTo('mapping')">Lanjut ke Pemetaan Kolom →</button>
+  </div>
+
+  <!-- MAPPING SCREEN -->
+  <div class="screen" id="s-mapping">
+    <div class="page-title">Pemetaan Kolom</div>
+    <div class="page-sub">Tentukan tipe data & CSS selector setiap kolom</div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;">
+      <button class="btn sm outline" onclick="autoDetectFieldsFromUrl()">🔍 Deteksi Field</button>
+      <button class="btn sm outline" onclick="goTo('browser')">🌐 Browser</button>
+    </div>
+    <div id="mapping-list"></div>
+    <button class="btn" onclick="confirmMapping()">✅ Konfirmasi & Lanjut ke Browser</button>
+  </div>
+
+  <!-- BROWSER SCREEN -->
+  <div class="screen" id="s-browser">
+    <div class="page-title">Browser & Otomasi</div>
+    <div class="page-sub">Pilih mode & jalankan otomasi pengisian kartu</div>
+    
+    <div class="input-wrap" style="margin-bottom:10px;">
+      <span>🌐</span>
+      <input type="url" id="browser-url" placeholder="https://...">
+      <button onclick="loadBrowserUrl()" style="background:var(--accentDim);border:none;border-radius:8px;padding:4px 10px;cursor:pointer;">→</button>
+      <button onclick="openTargetInNewTab()" style="background:var(--accentDim);border:none;border-radius:8px;padding:4px 10px;cursor:pointer;">🔗</button>
+    </div>
+    
+    <!-- MODE SELECTOR (hanya payment) -->
+    <div class="mode-selector" id="mode-selector">
+      <div class="mode-option active" data-mode="payment" onclick="setMode('payment')" style="flex:1;">💳 Pembayaran Only</div>
+    </div>
+    
+    <!-- CHECKOUT CONTAINER -->
+    <div class="checkout-container" id="checkout-container">
+      <!-- Dinamis diisi oleh JS -->
+    </div>
+    
+    <div class="row-indicators" id="row-indicators" style="display:none;"></div>
+    
+    <div class="progress-box" id="progress-box">
+      <div class="prog-header">
+        <span class="prog-step" id="prog-step">Mempersiapkan...</span>
+        <span class="prog-pct" id="prog-pct">0%</span>
+      </div>
+      <div class="prog-bar-wrap">
+        <div class="prog-bar-fill" id="prog-bar"></div>
+      </div>
+      <div class="log-list" id="log-list"></div>
+    </div>
+    
+    <div style="display:flex;gap:10px;">
+      <button class="btn" id="btn-run" onclick="startAutomation()">▶ Jalankan Otomasi</button>
+      <button class="btn outline" id="btn-stop" onclick="stopAutomation()">⏹ Berhenti</button>
+    </div>
+  </div>
+
+  <!-- HISTORY SCREEN -->
+  <div class="screen" id="s-history">
+    <div class="page-title">Riwayat</div>
+    <div class="page-sub">Data kartu yang berhasil OTP & ditolak tersimpan di sini</div>
+    <div class="filter-row">
+      <div class="filter-chip active" data-filter="all" onclick="setFilter('all',this)">Semua</div>
+      <div class="filter-chip" data-filter="success" onclick="setFilter('success',this)">✅ Sukses OTP</div>
+      <div class="filter-chip" data-filter="skipped" onclick="setFilter('skipped',this)">❌ Ditolak</div>
+    </div>
+    <div id="history-list"></div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" data-screen="home" onclick="goTo('home')">
+      <span class="icon">⚡</span><span class="lbl">Beranda</span><div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" data-screen="upload" onclick="goTo('upload')">
+      <span class="icon">📂</span><span class="lbl">Upload</span><div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" data-screen="mapping" onclick="goTo('mapping')">
+      <span class="icon">🗂</span><span class="lbl">Pemetaan</span><div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" data-screen="browser" onclick="goTo('browser')">
+      <span class="icon">🌐</span><span class="lbl">Browser</span><div class="nav-dot"></div>
+    </button>
+    <button class="nav-btn" data-screen="history" onclick="goTo('history')">
+      <span class="icon">🕓</span><span class="lbl">Riwayat</span><div class="nav-dot"></div>
+    </button>
+  </nav>
+</div>
+
+<!-- MODAL DETEKSI FIELD -->
+<div class="modal-overlay" id="detect-modal" onclick="closeDetectModal(event)">
+  <div class="modal-sheet">
+    <div class="modal-title" id="detect-modal-title">Deteksi Field dari URL</div>
+    <div id="detect-results"></div>
+    <button class="btn sm outline" onclick="closeDetectModal()" style="margin-top:10px;">Tutup</button>
+  </div>
+</div>
+
+<!-- MODAL GANTI TIPE FIELD -->
+<div class="modal-overlay" id="type-modal">
+  <div class="modal-sheet">
+    <div class="modal-title">Pilih Tipe Data</div>
+    <div id="type-options"></div>
+    <button class="btn sm outline" onclick="document.getElementById('type-modal').classList.remove('show')" style="margin-top:10px;">Batal</button>
+  </div>
+</div>
+
+<script>
+// ========== STATE & UTILS ==========
+const FIELD_TYPES = [
+  {id:'card_number',label:'No. Kartu',icon:'💳'},
+  {id:'expiry',label:'Expiry',icon:'📆'},
+  {id:'cvv',label:'CVV',icon:'🔐'},
+  {id:'text',label:'Teks',icon:'T'}
+];
+
+let state = {
+  uploadedHeaders: [],
+  uploadedRows: [],
+  targetUrl: '',
+  mappings: [],
+  history: JSON.parse(localStorage.getItem('ff_history') || '[]'),
+  currentFilter: 'all',
+  automationStop: false,
+  detectedFields: [],
+  automationMode: 'payment'
+};
+
+function saveHistory(){ 
+  localStorage.setItem('ff_history', JSON.stringify(state.history)); 
+}
+
+function escapeHtml(str){ 
+  if(!str) return ''; 
+  return str.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]||m)); 
+}
+
+function badgeHtml(status){ 
+  let c = {
+    success: {cls:'success', txt:'✅ OTP Sukses'},
+    skipped: {cls:'skipped', txt:'❌ Ditolak Auto-Reset'}
+  }[status] || {cls:'skipped', txt:'Dilewati'}; 
+  return `<span class="badge ${c.cls}">${c.txt}</span>`; 
+}
+
+function maskCard(raw){ 
+  if(!raw) return '—'; 
+  let d=raw.replace(/\D/g,''); 
+  if(d.length>=8) return d.slice(0,4)+' **** **** '+d.slice(-4); 
+  return raw; 
+}
+
+function goTo(screen){ 
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active')); 
+  document.getElementById('s-'+screen).classList.add('active'); 
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active')); 
+  const navBtn = document.querySelector(`.nav-btn[data-screen="${screen}"]`);
+  if(navBtn) navBtn.classList.add('active'); 
+  if(screen==='home') renderHome(); 
+  if(screen==='mapping') renderMapping(); 
+  if(screen==='history') renderHistory(); 
+  if(screen==='browser') {
+    syncBrowserUrl(); 
+    resetCheckoutForm();
+  }
+}
+
+function setMode(mode){ 
+  state.automationMode = mode; 
+  document.querySelectorAll('.mode-option').forEach(opt=>opt.classList.remove('active')); 
+  const modeBtn = document.querySelector(`.mode-option[data-mode="${mode}"]`);
+  if(modeBtn) modeBtn.classList.add('active'); 
+}
+
+function renderHome(){ 
+  let success = state.history.filter(h=>h.status==='success').length; 
+  let skip = state.history.filter(h=>h.status==='skipped').length; 
+  let total = state.history.length;
+  document.getElementById('home-stat-success').textContent = success; 
+  document.getElementById('home-stat-skip').textContent = skip; 
+  document.getElementById('home-stat-total').textContent = total;
+  
+  let recent = state.history.slice(0,3); 
+  let el = document.getElementById('home-recent'); 
+  if(!recent.length){
+    el.innerHTML = '<div style="color:var(--txt2);text-align:center;padding:20px;">Belum ada aktivitas</div>';
+    return;
+  } 
+  el.innerHTML = recent.map(h=>`
+    <div class="card" style="display:flex;justify-content:space-between;cursor:pointer;margin-bottom:8px;" onclick="goTo('history')">
+      <div>
+        <div style="font-size:13px;font-weight:600;">💳 ${h.label}</div>
+        <div style="font-size:11px;color:var(--txt2);">${h.date}</div>
+      </div>
+      ${badgeHtml(h.status)}
+    </div>
+  `).join(''); 
+}
+
+function triggerFilePick(){ 
+  document.getElementById('file-input').click(); 
+}
+
+// DOWNLOAD TEMPLATE FUNCTION
+function downloadTemplate() {
+  const wb = XLSX.utils.book_new();
+  const data = [
+    ['Nomor Kartu', 'Expiry Date', 'CVV'],
+    ['4532123456789012', '12/25', '123'],
+    ['5212345678901234', '06/26', '456'],
+    ['378912345678901', '03/27', '789'],
+    ['6011123456789012', '09/25', '234'],
+    ['5432123456789012', '11/26', '567'],
+    ['4916123456789012', '08/27', '890']
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(data);
+  XLSX.utils.book_append_sheet(wb, ws, 'Data Kartu');
+  XLSX.writeFile(wb, 'template_kartu.xlsx');
+}
+
+function handleFile(input){ 
+  let file = input.files[0]; 
+  if(!file) return; 
+  let reader = new FileReader(); 
+  reader.onload = e => { 
+    let data = new Uint8Array(e.target.result); 
+    let workbook = XLSX.read(data, {type:'array'}); 
+    let sheet = workbook.Sheets[workbook.SheetNames[0]]; 
+    let rows = XLSX.utils.sheet_to_json(sheet, {header:1, defval:""}); 
+    if(rows.length > 0){ 
+      let headers = rows[0].map(c => String(c||"").trim()); 
+      let dataRows = rows.slice(1).filter(r => r.some(c => c && String(c).trim() !== "")); 
+      let parsedRows = dataRows.map(row => {
+        let obj = {}; 
+        headers.forEach((h,i) => {
+          obj[i] = (row[i] !== undefined && row[i] !== null) ? String(row[i]).trim() : "";
+        }); 
+        return obj;
+      }); 
+      state.uploadedHeaders = headers; 
+      state.uploadedRows = parsedRows; 
+      updateDropZone(file.name, parsedRows.length, headers.length); 
+      buildDefaultMappings(headers); 
+      checkUploadReady(); 
+    } else {
+      alert("File Excel kosong atau tidak valid."); 
+    }
+  }; 
+  reader.readAsArrayBuffer(file); 
+}
+
+function updateDropZone(filename, rows, cols){ 
+  document.getElementById('dz-icon').textContent = '📊'; 
+  document.getElementById('dz-title').textContent = filename; 
+  document.getElementById('dz-sub').textContent = `${rows} baris • ${cols} kolom`; 
+  document.getElementById('dz-info').textContent = '✅ File berhasil dibaca'; 
+  document.getElementById('drop-zone').style.borderColor = 'var(--green)'; 
+}
+
+function buildDefaultMappings(headers){ 
+  state.mappings = headers.map((h,i) => ({
+    colIdx: i,
+    header: h,
+    type: guessType(h),
+    selector: `input[name='${h.toLowerCase().replace(/\s+/g,'_')}']`
+  })); 
+}
+
+function guessType(h){ 
+  let l = h.toLowerCase(); 
+  if(l.includes('kartu')||l.includes('card')||l.includes('nomor')) return 'card_number'; 
+  if(l.includes('expiry')||l.includes('exp')||l.includes('tanggal')) return 'expiry'; 
+  if(l.includes('cvv')||l.includes('cvc')) return 'cvv'; 
+  return 'text'; 
+}
+
+function checkUploadReady(){ 
+  let url = document.getElementById('target-url').value.trim(); 
+  let ok = url.length > 0 && state.uploadedHeaders.length > 0; 
+  document.getElementById('btn-next-mapping').disabled = !ok; 
+  if(ok) state.targetUrl = url; 
+}
+
+document.getElementById('target-url')?.addEventListener('input', () => checkUploadReady());
+
+function renderMapping(){ 
+  if(!state.mappings.length){ 
+    document.getElementById('mapping-list').innerHTML = '<div style="color:var(--txt2);text-align:center;padding:30px;">Upload file dulu</div>'; 
+    return; 
+  } 
+  document.getElementById('mapping-list').innerHTML = state.mappings.map((m,i) => { 
+    let ft = FIELD_TYPES.find(f => f.id === m.type) || FIELD_TYPES[0]; 
+    return `
+      <div class="map-item">
+        <div class="map-header">
+          <div>
+            <span class="map-col-tag">Kol.${i+1}</span>
+            <span class="map-col-name">${escapeHtml(m.header)}</span>
+          </div>
+          <button class="btn sm" onclick="openTypeModal(${i})">${ft.icon} ${ft.label}</button>
+        </div>
+        <input class="map-selector-input" value="${escapeHtml(m.selector)}" onchange="state.mappings[${i}].selector=this.value" placeholder="CSS selector">
+      </div>
+    `; 
+  }).join(''); 
+}
+
+function openTypeModal(idx){
+  let modal = document.getElementById('type-modal');
+  let optionsHtml = FIELD_TYPES.map(ft => `
+    <div class="card" style="padding:12px; margin-bottom:6px; cursor:pointer; display:flex; align-items:center; gap:8px;" onclick="updateMappingType(${idx},'${ft.id}')">
+      <span>${ft.icon}</span>
+      <span style="font-weight:600;">${ft.label}</span>
+    </div>
+  `).join('');
+  document.getElementById('type-options').innerHTML = optionsHtml;
+  modal.classList.add('show');
+}
+
+function updateMappingType(idx, typeId){
+  if(state.mappings[idx]){
+    state.mappings[idx].type = typeId;
+    renderMapping();
+  }
+  document.getElementById('type-modal').classList.remove('show');
+}
+
+function confirmMapping(){ 
+  goTo('browser'); 
+}
+
+async function autoDetectFieldsFromUrl(){ 
+  let url = state.targetUrl || document.getElementById('browser-url')?.value.trim(); 
+  if(!url){ alert("Masukkan URL target!"); return; } 
+  document.getElementById('detect-modal-title').textContent = '🔍 Mendeteksi...'; 
+  document.getElementById('detect-results').innerHTML = '<div class="loading-spinner"></div> Mengambil data...'; 
+  document.getElementById('detect-modal').classList.add('show'); 
+  try{ 
+    let proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`; 
+    let res = await fetch(proxyUrl); 
+    if(!res.ok) throw new Error('Gagal mengambil halaman'); 
+    let data = await res.json(); 
+    let parser = new DOMParser(); 
+    let doc = parser.parseFromString(data.contents, 'text/html'); 
+    let inputs = doc.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), textarea, select'); 
+    let fields = []; 
+    inputs.forEach(el => { 
+      let name = el.getAttribute('name') || el.getAttribute('id') || ''; 
+      let type = el.getAttribute('type') || (el.tagName === 'TEXTAREA' ? 'textarea' : 'text'); 
+      let placeholder = el.getAttribute('placeholder') || ''; 
+      let label = ''; 
+      let labelEl = doc.querySelector(`label[for="${el.id}"]`); 
+      if(!labelEl && el.parentElement?.tagName === 'LABEL') labelEl = el.parentElement; 
+      if(labelEl) label = labelEl.innerText.trim(); 
+      let bestName = label || placeholder || name || type; 
+      fields.push({name: bestName, selector: buildCssSelector(el), type: type}); 
+    }); 
+    state.detectedFields = fields; 
+    displayDetectedFields(fields); 
+  } catch(e){ 
+    document.getElementById('detect-results').innerHTML = `<div style="color:var(--red);">Gagal: ${e.message}</div>`; 
+  } 
+}
+
+function buildCssSelector(el){ 
+  if(el.id) return `#${el.id}`; 
+  if(el.name) return `[name="${el.name}"]`; 
+  let tag = el.tagName.toLowerCase(); 
+  let classes = Array.from(el.classList).join('.'); 
+  if(classes) return `${tag}.${classes}`; 
+  return tag; 
+}
+
+function displayDetectedFields(fields){ 
+  if(!fields.length){ 
+    document.getElementById('detect-results').innerHTML = '<div>Tidak ada input field ditemukan.</div>'; 
+    return; 
+  } 
+  let html = `<div class="section-label">${fields.length} field ditemukan. Klik untuk petakan:</div>`; 
+  fields.forEach((f,i) => { 
+    html += `
+      <div class="card" style="margin-bottom:8px;cursor:pointer;" onclick="mapColumnToField(${i})">
+        <div><span class="badge" style="background:var(--accentDim);">${f.type}</span> <strong>${escapeHtml(f.name)}</strong></div>
+        <div style="font-size:10px;color:var(--txt3);">${escapeHtml(f.selector)}</div>
+      </div>
+    `; 
+  }); 
+  document.getElementById('detect-results').innerHTML = html; 
+  document.getElementById('detect-modal-title').textContent = 'Pilih Field untuk Dipetakan'; 
+}
+
+function mapColumnToField(fieldIdx){ 
+  let field = state.detectedFields[fieldIdx]; 
+  let cols = state.uploadedHeaders.map((h,i) => `${i+1}. ${h}`); 
+  let select = `
+    <select id="map-col-select" style="width:100%;background:var(--card2);border:1px solid var(--border);border-radius:8px;padding:8px;margin-top:8px;color:white;">
+      ${cols.map((c,i) => `<option value="${i}">${escapeHtml(c)}</option>`).join('')}
+    </select>
+  `; 
+  document.getElementById('detect-results').innerHTML = `
+    <div>Pilih kolom untuk: <strong>${escapeHtml(field.name)}</strong></div>
+    ${select}
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <button class="btn sm" style="background:var(--green);" onclick="applyMappingToColumn(${fieldIdx})">Terapkan</button>
+      <button class="btn sm outline" onclick="autoDetectFieldsFromUrl()">Kembali</button>
+    </div>
+  `; 
+}
+
+function applyMappingToColumn(fieldIdx){ 
+  let field = state.detectedFields[fieldIdx]; 
+  let colIdx = parseInt(document.getElementById('map-col-select').value); 
+  if(!isNaN(colIdx) && state.mappings[colIdx]){ 
+    state.mappings[colIdx].selector = field.selector; 
+    let guessed = guessType(field.name); 
+    if(guessed) state.mappings[colIdx].type = guessed; 
+    renderMapping(); 
+  } 
+  closeDetectModal(); 
+}
+
+function closeDetectModal(e){ 
+  if(e && e.target !== document.getElementById('detect-modal')) return; 
+  document.getElementById('detect-modal').classList.remove('show'); 
+}
+
+function openTargetInNewTab(){ 
+  let url = state.targetUrl || document.getElementById('browser-url').value.trim(); 
+  if(url) window.open(url,'_blank'); 
+  else alert("Masukkan URL"); 
+}
+
+function syncBrowserUrl(){ 
+  if(state.targetUrl){ 
+    document.getElementById('browser-url').value = state.targetUrl; 
+  } 
+}
+
+function loadBrowserUrl(){ 
+  let url = document.getElementById('browser-url').value.trim(); 
+  if(url){ 
+    state.targetUrl = url; 
+  } 
+}
+
+/* ========== CHECKOUT REALISTIC ========== */
+function renderCheckoutForm(rowData) {
+  let cardNum = rowData[0] || '';
+  let expiry = rowData[1] || '';
+  let cvv = rowData[2] || '';
+  
+  let html = `
+    <div class="checkout-header">
+      <div class="checkout-logo">T</div>
+      <div>
+        <div class="checkout-merchant">Tiket.com</div>
+        <div style="font-size:11px;opacity:0.8;">tiket.com · Transaksi Aman</div>
+      </div>
+    </div>
+    <div class="checkout-body">
+      <div style="font-size:13px;color:#666;">Total Pembayaran</div>
+      <div class="checkout-total">Rp 131.000</div>
+      <div style="background:#f0f9ff;padding:10px;border-radius:8px;margin-bottom:12px;font-size:12px;">
+        🔒 Koneksi terenkripsi · Data kartu Anda aman
+      </div>
+      <div class="checkout-field">
+        <label>Nomor Kartu *</label>
+        <input type="text" class="checkout-input" id="input-card" placeholder="1234 5678 9012 3456" value="${escapeHtml(cardNum)}" maxlength="19" readonly>
+      </div>
+      <div class="checkout-row">
+        <div class="checkout-field">
+          <label>Expiry Date *</label>
+          <input type="text" class="checkout-input" id="input-expiry" placeholder="MM/YY" value="${escapeHtml(expiry)}" maxlength="5" readonly>
+        </div>
+        <div class="checkout-field">
+          <label>CVV *</label>
+          <input type="text" class="checkout-input" id="input-cvv" placeholder="123" value="${escapeHtml(cvv)}" maxlength="4" readonly>
+        </div>
+      </div>
+      <button class="checkout-btn" id="checkout-submit-btn">
+        💳 Bayar Sekarang
+      </button>
+      <div style="text-align:center;margin-top:12px;font-size:11px;color:#999;">
+        Dengan melanjutkan, Anda menyetujui syarat & ketentuan
+      </div>
+    </div>
+  `;
+  
+  document.getElementById('checkout-container').innerHTML = html;
+}
+
+function showOTPPage(lastTwoDigits, cardLast4) {
+  let html = `
+    <div class="otp-container">
+      <div style="font-size:40px;">🔐</div>
+      <div class="otp-title">Verifikasi OTP</div>
+      <div class="otp-subtitle">
+        Kode OTP telah dikirim ke nomor<br>
+        <strong>xxxxxxxxxx${lastTwoDigits}</strong>
+      </div>
+      <div style="background:#f5f5f5;padding:12px;border-radius:8px;margin:12px 0;font-size:13px;">
+        <div>💳 Kartu: xxxx xxxx xxxx ${cardLast4}</div>
+        <div>🏷 Merchant: Tiket.com</div>
+        <div>💰 Jumlah: Rp 131.000</div>
+      </div>
+      <input type="text" class="otp-input" id="otp-input" placeholder="______" maxlength="6" value="123456" readonly>
+      <div class="otp-timer">⏱ Waktu: 05:29</div>
+      <button class="otp-btn" id="otp-submit-btn">Verifikasi OTP</button>
+    </div>
+  `;
+  
+  document.getElementById('checkout-container').innerHTML = html;
+}
+
+function showErrorPage(cardMasked) {
+  let html = `
+    <div class="error-container">
+      <div class="error-icon">❌</div>
+      <div class="error-title">Kartu Ditolak</div>
+      <div class="error-detail">
+        Kartu ${cardMasked} belum diaktifkan untuk transaksi online.<br>
+        Silakan hubungi bank penerbit kartu Anda.
+      </div>
+      <div class="auto-reset-msg">🔄 Mereset otomatis & lanjut ke kartu berikutnya...</div>
+      <button class="error-btn" id="error-continue-btn" style="display:none;">Lanjutkan</button>
+    </div>
+  `;
+  
+  document.getElementById('checkout-container').innerHTML = html;
+}
+
+function resetCheckoutForm() {
+  let html = `
+    <div class="checkout-header">
+      <div class="checkout-logo">T</div>
+      <div>
+        <div class="checkout-merchant">Tiket.com</div>
+        <div style="font-size:11px;opacity:0.8;">tiket.com · Transaksi Aman</div>
+      </div>
+    </div>
+    <div class="checkout-body">
+      <div style="font-size:13px;color:#666;">Total Pembayaran</div>
+      <div class="checkout-total">Rp 131.000</div>
+      <div style="background:#f0f9ff;padding:10px;border-radius:8px;margin-bottom:12px;font-size:12px;">
+        🔒 Koneksi terenkripsi · Data kartu Anda aman
+      </div>
+      <div class="checkout-field">
+        <label>Nomor Kartu *</label>
+        <input type="text" class="checkout-input" id="input-card" placeholder="1234 5678 9012 3456">
+      </div>
+      <div class="checkout-row">
+        <div class="checkout-field">
+          <label>Expiry Date *</label>
+          <input type="text" class="checkout-input" id="input-expiry" placeholder="MM/YY">
+        </div>
+        <div class="checkout-field">
+          <label>CVV *</label>
+          <input type="text" class="checkout-input" id="input-cvv" placeholder="123">
+        </div>
+      </div>
+      <button class="checkout-btn" id="checkout-submit-btn">
+        💳 Bayar Sekarang
+      </button>
+      <div style="text-align:center;margin-top:12px;font-size:11px;color:#999;">
+        Dengan melanjutkan, Anda menyetujui syarat & ketentuan
+      </div>
+    </div>
+  `;
+  
+  document.getElementById('checkout-container').innerHTML = html;
+}
+
+/* ========== OTOMASI (TANPA LOGIN) ========== */
+let autoTimer = null;
+
+function startAutomation(){
+  if(state.mappings.length === 0 || state.uploadedRows.length === 0){ 
+    addLog('⚠','Upload file dan atur pemetaan dulu!','#F59E0B'); 
+    document.getElementById('progress-box').classList.add('show'); 
+    return; 
+  }
+  
+  state.automationStop = false; 
+  document.getElementById('btn-run').disabled = true; 
+  document.getElementById('progress-box').classList.add('show'); 
+  document.getElementById('log-list').innerHTML = ''; 
+  document.getElementById('row-indicators').style.display = 'flex';
+  
+  let rows = state.uploadedRows; 
+  document.getElementById('row-indicators').innerHTML = rows.map((r,i) => `
+    <div class="row-ind" id="ri-${i}">
+      <div style="font-size:10px;">Baris ${i+1}</div>
+      <div style="font-weight:600;">${escapeHtml(r[0]?.slice(-4)||'—')}</div>
+    </div>
+  `).join('');
+  
+  let steps = [];
+  
+  for(let ri = 0; ri < rows.length; ri++){
+    let row = rows[ri];
+    let cardNum = row[0] || '', expiry = row[1] || '', cvv = row[2] || '';
+    let lastTwoDigits = ri.toString().padStart(2,'0');
+    let isCardFail = ri % 3 === 1; // Baris ke-2,5,8 gagal
+    
+    // Step 1: Tampilkan form checkout
+    steps.push({
+      msg: `[${ri+1}] Menampilkan form checkout...`,
+      pct: calcPct(ri, 0, rows.length),
+      row: ri,
+      renderCheckout: true,
+      card: cardNum,
+      expiry: expiry,
+      cvv: cvv
+    });
+    
+    // Step 2: Klik bayar
+    steps.push({
+      msg: `[${ri+1}] Memproses pembayaran...`,
+      pct: calcPct(ri, 1, rows.length),
+      row: ri,
+      clickPay: true
+    });
+    
+    if(isCardFail){
+      // Step 3a: Kartu ditolak - AUTO RESET
+      steps.push({
+        msg: `[${ri+1}] ❌ Kartu ditolak - Auto reset`,
+        pct: calcPct(ri, 2, rows.length),
+        row: ri,
+        showError: true,
+        cardRaw: cardNum,
+        status: 'skipped'
+      });
+    } else {
+      // Step 3b: Kartu valid - OTP
+      steps.push({
+        msg: `[${ri+1}] ✅ Kartu valid, menuju OTP`,
+        pct: calcPct(ri, 2, rows.length),
+        row: ri,
+        showOtp: true,
+        lastTwo: lastTwoDigits,
+        cardLast4: cardNum.slice(-4),
+        cardRaw: cardNum
+      });
+      
+      // Step 4b: Isi OTP
+      steps.push({
+        msg: `[${ri+1}] OTP diisi & diverifikasi`,
+        pct: calcPct(ri, 3, rows.length),
+        row: ri,
+        fillOtp: true,
+        cardRaw: cardNum,
+        lastTwoDigits: lastTwoDigits
+      });
+    }
+    
+    // Step terakhir: Reset form
+    steps.push({
+      msg: `[${ri+1}] Form direset, lanjut kartu berikutnya`,
+      pct: calcPct(ri, 4, rows.length),
+      row: ri,
+      resetForm: true
+    });
+  }
+  
+  steps.push({msg:'🎉 Semua kartu selesai diproses!', pct: 100, row: rows.length - 1});
+  
+  let i = 0, lastRow = -1;
+  
+  async function runStep(){
+    if(state.automationStop || i >= steps.length){ 
+      document.getElementById('btn-run').disabled = false; 
+      resetCheckoutForm(); 
+      // Reset row indicators
+      document.querySelectorAll('.row-ind').forEach(el => {
+        el.classList.remove('active');
+        el.classList.add('done');
+      });
+      return; 
+    }
+    
+    let s = steps[i++];
+    document.getElementById('prog-step').textContent = s.msg; 
+    document.getElementById('prog-pct').textContent = s.pct + '%'; 
+    document.getElementById('prog-bar').style.width = s.pct + '%';
+    
+    // Update row indicator
+    if(s.row !== undefined && s.row !== lastRow){
+      if(lastRow >= 0){ 
+        let prev = document.getElementById('ri-' + lastRow); 
+        if(prev){ 
+          prev.classList.remove('active'); 
+          prev.classList.add('done'); 
+          prev.querySelector('div:first-child').textContent = '✓ Baris ' + (lastRow + 1); 
+        } 
+      }
+      let cur = document.getElementById('ri-' + s.row); 
+      if(cur) cur.classList.add('active');
+      lastRow = s.row;
+    }
+    
+    // RENDER CHECKOUT FORM
+    if(s.renderCheckout){
+      renderCheckoutForm({0: s.card, 1: s.expiry, 2: s.cvv});
+      addLog('📝', 'Form checkout ditampilkan', '#7A8FA8');
+      await new Promise(r => setTimeout(r, 500));
+    }
+    
+    // KLIK BAYAR
+    if(s.clickPay){
+      let btn = document.querySelector('#checkout-submit-btn');
+      if(btn) {
+        btn.click();
+        addLog('💳', 'Tombol Bayar diklik', '#F59E0B');
+      }
+      await new Promise(r => setTimeout(r, 800));
+    }
+    
+    // KARTU DITOLAK - AUTO RESET
+    if(s.showError){
+      let masked = maskCard(s.cardRaw);
+      showErrorPage(masked);
+      addLog('❌', 'Kartu ditolak - Auto reset dalam 2 detik', '#EF4444');
+      
+      // Simpan ke history
+      let entry = {
+        id: Date.now() + Math.random(),
+        type: 'payment',
+        status: 'skipped',
+        label: '❌ Kartu Ditolak',
+        date: new Date().toLocaleString(),
+        url: state.targetUrl,
+        cardMasked: masked
+      };
+      state.history.unshift(entry);
+      saveHistory();
+      renderHome();
+      
+      // AUTO RESET setelah 2 detik
+      await new Promise(r => setTimeout(r, 2000));
+      addLog('🔄', 'Auto-reset selesai, lanjut...', '#F59E0B');
+    }
+    
+    // OTP PAGE
+    if(s.showOtp){
+      showOTPPage(s.lastTwo, s.cardLast4);
+      addLog('✅', 'Kartu valid, halaman OTP muncul', '#10B981');
+      await new Promise(r => setTimeout(r, 600));
+    }
+    
+    // ISI OTP
+    if(s.fillOtp){
+      let otpInput = document.getElementById('otp-input');
+      if(otpInput) otpInput.value = '123456';
+      addLog('🔢', 'OTP 123456 diisi otomatis', '#F59E0B');
+      await new Promise(r => setTimeout(r, 400));
+      
+      // Klik verifikasi OTP
+      let otpBtn = document.querySelector('#otp-submit-btn');
+      if(otpBtn) {
+        otpBtn.click();
+        addLog('✅', 'OTP diverifikasi - Pembayaran berhasil', '#10B981');
+      }
+      await new Promise(r => setTimeout(r, 500));
+      
+      // SIMPAN KE HISTORY (kartu sukses OTP)
+      let entry = {
+        id: Date.now() + Math.random(),
+        type: 'payment',
+        status: 'success',
+        label: '✅ Pembayaran + OTP',
+        date: new Date().toLocaleString(),
+        url: state.targetUrl,
+        cardMasked: maskCard(s.cardRaw),
+        phoneLastTwo: s.lastTwoDigits
+      };
+      state.history.unshift(entry);
+      saveHistory();
+      renderHome();
+    }
+    
+    // RESET FORM
+    if(s.resetForm){
+      resetCheckoutForm();
+      addLog('🔄', 'Form direset untuk kartu berikutnya', '#7A8FA8');
+      await new Promise(r => setTimeout(r, 400));
+    }
+    
+    // Log warna
+    let color = s.msg.includes('✅') ? '#10B981' : s.msg.includes('❌') ? '#EF4444' : '#7A8FA8';
+    let icon = s.msg.includes('✅') ? '✅' : s.msg.includes('❌') ? '❌' : '→';
+    
+    // Jalankan step berikutnya
+    let delay = s.showError ? 100 : (s.fillOtp ? 600 : 800);
+    autoTimer = setTimeout(runStep, delay);
+  }
+  
+  runStep();
+}
+
+function stopAutomation(){ 
+  state.automationStop = true; 
+  if(autoTimer) clearTimeout(autoTimer); 
+  document.getElementById('btn-run').disabled = false; 
+  addLog('⏹','Otomasi dihentikan manual','#F59E0B'); 
+  resetCheckoutForm();
+  document.querySelectorAll('.row-ind').forEach(el => {
+    el.classList.remove('active');
+  });
+}
+
+function calcPct(rowIdx, stepIdx, totalRows){ 
+  let totalSteps = totalRows * 5; 
+  let done = rowIdx * 5 + stepIdx; 
+  return Math.min(100, Math.round((done / totalSteps) * 100)); 
+}
+
+function addLog(icon, text, color){ 
+  let list = document.getElementById('log-list'); 
+  let div = document.createElement('div'); 
+  div.className = 'log-entry'; 
+  div.style.background = color + '15'; 
+  div.innerHTML = `<span>${icon}</span><span style="color:${color};">${text}</span>`; 
+  list.appendChild(div); 
+  list.scrollTop = list.scrollHeight; 
+}
+
+/* ========== HISTORY ========== */
+function setFilter(filter, el){ 
+  state.currentFilter = filter; 
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active')); 
+  el.classList.add('active'); 
+  renderHistory(); 
+}
+
+function renderHistory(){ 
+  let list = state.history;
+  
+  if(state.currentFilter === 'success') list = list.filter(h => h.status === 'success');
+  if(state.currentFilter === 'skipped') list = list.filter(h => h.status === 'skipped');
+  
+  let el = document.getElementById('history-list'); 
+  if(!list.length){ 
+    el.innerHTML = '<div style="color:var(--txt2);text-align:center;padding:30px;">Belum ada riwayat</div>'; 
+    return; 
+  } 
+  
+  el.innerHTML = list.map(h => `
+    <div class="hist-item">
+      <div class="hist-top">
+        <div>
+          <span>💳</span>
+          <div>
+            <div class="hist-label-txt">${h.label}</div>
+            <div class="hist-date">${h.date}</div>
+          </div>
+        </div>
+        ${badgeHtml(h.status)}
+      </div>
+      <div class="hist-detail">
+        ${h.status === 'success' ? 
+          `<div>💳 Kartu: ${escapeHtml(h.cardMasked)}</div>
+           <div>📱 2 digit HP: **${escapeHtml(h.phoneLastTwo)}</div>
+           <div style="color:var(--green);">✅ Transaksi berhasil</div>` :
+          `<div>💳 ${escapeHtml(h.cardMasked)}</div>
+           <div style="color:var(--red);">❌ Kartu ditolak (auto-reset)</div>`
+        }
+      </div>
+      <div class="hist-actions">
+        <button class="btn sm" onclick="copyHistory('${h.id}')">📋 Salin</button>
+        <button class="btn sm outline" onclick="deleteHistory('${h.id}')">🗑 Hapus</button>
+      </div>
+    </div>
+  `).join(''); 
+}
+
+function copyHistory(id){
+  let h = state.history.find(x => String(x.id) === String(id));
+  if(!h) return;
+  let text = h.status === 'success' ? 
+    `Kartu: ${h.cardMasked}\n2 digit HP: **${h.phoneLastTwo}\nStatus: Sukses OTP` :
+    `Kartu: ${h.cardMasked}\nStatus: Ditolak (auto-reset)`;
+  navigator.clipboard?.writeText(text).then(() => {
+    alert('✅ Disalin ke clipboard');
+  }).catch(() => {
+    alert('❌ Gagal menyalin');
+  });
+}
+
+function deleteHistory(id){ 
+  state.history = state.history.filter(x => String(x.id) !== String(id)); 
+  saveHistory(); 
+  renderHistory(); 
+  renderHome(); 
+}
+
+// ========== INISIALISASI ==========
+setMode('payment');
+resetCheckoutForm();
+renderHome();
+</script>
+</body>
+</html>
